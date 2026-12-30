@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed(){return request.auth != null;}
+  function uid(){return request.auth.uid;}
+  function driver(){return signed() && request.auth.token.get('logoDriver', false) == true;}
+  function trip(id){return /databases/$(database)/documents/logoTrips/$(id);}
+  function lock(user){return /databases/$(database)/documents/logoRideLocks/$(user);}
+  function locked(user,id){return existsAfter(lock(user)) && getAfter(lock(user)).data.rideId == id;}
+  function released(user){return !existsAfter(lock(user));}
+  function participant(r){return signed() && (r.riderId == uid() || r.driverId == uid());}
+  function active(s){return s in ['requested','accepted','arrived','in_progress'];}
+  function terminal(s){return s in ['completed','cancelled'];}
+  function geo(p){return p is map && p.keys().hasOnly(['lat','lng']) && p.lat is number && p.lng is number && p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180;}
+  function point(p){return p is map && p.keys().hasOnly(['name','lat','lng']) && p.name is string && p.name.size() > 0 && p.name.size() <= 200 && geo({'lat':p.lat,'lng':p.lng});}
+  function quote(q){return q is map && q.keys().hasOnly(['distanceMiles','durationMinutes','fareCents','source']) && q.source == 'route' && q.distanceMiles is number && q.distanceMiles > 0 && q.distanceMiles <= 200 && q.durationMinutes is int && q.durationMinutes >= 1 && q.durationMinutes <= 600 && q.fareCents is int && q.fareCents >= 500 && q.fareCents <= 100000;}
+  function base(r){return r.keys().hasAll(['riderId','driverId','status','pickup','destination','quote','paymentMethod','paymentStatus','driverLocation','createdAt','updatedAt']) && r.keys().hasOnly(['riderId','driverId','status','pickup','destination','quote','paymentMethod','paymentStatus','driverLocation','createdAt','updatedAt']);}
+  match /logoTrips/{id} {
+   allow read: if participant(resource.data) || (driver() && resource.data.status == 'requested');
+   allow create: if signed() && base(request.resource.data) &&
+      request.resource.data.riderId == uid() && request.resource.data.driverId == null &&
+      request.resource.data.status == 'requested' && point(request.resource.data.pickup) &&
+      point(request.resource.data.destination) && request.resource.data.pickup != request.resource.data.destination &&
+      quote(request.resource.data.quote) && request.resource.data.paymentMethod == 'cash' &&
+      request.resource.data.paymentStatus == 'due' && request.resource.data.driverLocation == null &&
+      request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time &&
+      !exists(lock(uid())) && locked(uid(),id);
+   allow update: if signed() && base(request.resource.data) &&
+     request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driverId','status','driverLocation','paymentStatus','updatedAt']) &&
+     request.resource.data.updatedAt == request.time && (
+       (driver() && resource.data.status == 'requested' && resource.data.driverId == null && resource.data.riderId != uid() &&
+        request.resource.data.driverId == uid() && request.resource.data.status == 'accepted' &&
+        request.resource.data.driverLocation == null && request.resource.data.paymentStatus == 'due' &&
+        !exists(lock(uid())) && locked(uid(),id) && locked(resource.data.riderId,id)) ||
+       (driver() && resource.data.driverId == uid() && request.resource.data.driverId == uid() &&
+        ((resource.data.status == 'accepted' && request.resource.data.status == 'arrived') ||
+         (resource.data.status == 'arrived' && request.resource.data.status == 'in_progress')) &&
+        request.resource.data.paymentStatus == 'due' && request.resource.data.driverLocation == resource.data.driverLocation &&
+        locked(uid(),id) && locked(resource.data.riderId,id)) ||
+       (driver() && resource.data.driverId == uid() && request.resource.data.driverId == uid() &&
+        resource.data.status == 'in_progress' && request.resource.data.status == 'completed' &&
+        request.resource.data.paymentStatus == 'cash_unconfirmed' && request.resource.data.driverLocation == null &&
+        released(uid()) && released(resource.data.riderId)) ||
+       (participant(resource.data) && resource.data.status in ['requested','accepted','arrived'] &&
+        request.resource.data.status == 'cancelled' && request.resource.data.driverId == resource.data.driverId &&
+        request.resource.data.paymentStatus == 'cancelled' && request.resource.data.driverLocation == null &&
+        released(resource.data.riderId) && (resource.data.driverId == null || released(resource.data.driverId))) ||
+       (driver() && resource.data.driverId == uid() && request.resource.data.driverId == uid() &&
+        resource.data.status in ['accepted','arrived','in_progress'] && request.resource.data.status == resource.data.status &&
+        request.resource.data.paymentStatus == resource.data.paymentStatus &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driverLocation','updatedAt']) &&
+        geo(request.resource.data.driverLocation))
+     );
+   allow delete: if false;
+  }
+  match /logoRideLocks/{user} {
+   allow read: if signed() && uid() == user;
+   allow create: if signed() && uid() == user && request.resource.data.keys().hasOnly(['rideId']) &&
+     request.resource.data.rideId is string && existsAfter(trip(request.resource.data.rideId)) &&
+     active(getAfter(trip(request.resource.data.rideId)).data.status) &&
+     participant(getAfter(trip(request.resource.data.rideId)).data) &&
+     (getAfter(trip(request.resource.data.rideId)).data.riderId == user ||
+       (driver() && getAfter(trip(request.resource.data.rideId)).data.driverId == user));
+   allow update: if false;
+   allow delete: if signed() && exists(trip(resource.data.rideId)) && participant(get(trip(resource.data.rideId)).data) &&
+     terminal(getAfter(trip(resource.data.rideId)).data.status) &&
+     (get(trip(resource.data.rideId)).data.riderId == user || get(trip(resource.data.rideId)).data.driverId == user);
+  }
+  // Dedicated pilot project only. Never overwrite unrelated production rules.
+  match /{document=**} {allow read,write: if false;}
+ }
+}

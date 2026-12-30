@@ -1,0 +1,12 @@
+import React from 'react';
+const make=(path)=>function Icon({fontSize,...rest}){return <svg width={fontSize==='small'?18:24} height={fontSize==='small'?18:24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>{path}</svg>};
+export const DirectionsCar=make(<><path d="m5 11 2-6h10l2 6 2 2v6H3v-6z"/><path d="M5 11h14M6 16h2m8 0h2M5 19v2m14-2v2"/></>);
+export const LocationOn=make(<><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/></>);
+export const History=make(<><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l3 2"/></>);
+export const MyLocation=make(<><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></>);
+export const ArrowForward=make(<path d="M3 12h17m-6-6 6 6-6 6"/>);
+export const Person=make(<><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></>);
+export const CheckCircle=make(<><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></>);
+export const Shield=make(<><path d="M12 2 3 6v6c0 6 9 10 9 10s9-4 9-10V6z"/><path d="m8 12 3 3 5-6"/></>);
+export const NearMe=make(<path d="m3 10 18-7-7 18-3-8z"/>);
+export const Logout=make(<><path d="M10 3H3v18h7M9 12h12m-4-4 4 4-4 4"/></>);

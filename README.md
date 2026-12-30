@@ -1,72 +1,32 @@
-# Getting Started with Create React App
+# LoGo — local rideshare pilot
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+This is the existing LoGo React app, now using Vite (GitHub repository `theoccultcorner/lo`), upgraded from the prior incomplete request/driver pages. The upgraded app defaults to **Demo mode**. Nobody is contacted, charged, tracked or dispatched in demo mode. Sample trips persist in local browser storage; use the Rider and Driver controls to exercise both sides.
 
-## Available Scripts
+## Run it
+```
+npm ci
+npm start
+npm run test:ci
+npm run build
+```
+The app contains a responsive booking experience, estimated fare, validated pickup/destination, requested → accepted → arrived → in progress → completed, pre-pickup cancellation, driver availability control, trip history, cash due (never marked paid), and explicit sample map.
 
-In the project directory, you can run:
+## Test the Firebase security rules locally
+Use Firebase CLI and a supported Java runtime. The emulator project ID deliberately starts with demo-. No production project is accessed:
+```
+firebase emulators:exec --only firestore --project demo-logo-pilot --config firebase.emulator.json "node scripts/firestore-rules-test.cjs"
+```
+The new schema uses logoTrips and logoRideLocks, separate from the legacy rides/users collection. A rideshare pilot uses Firebase Authentication with Google, authorized driver custom claim logoDriver=true (server/admin only), Firestore transactions to prevent competing driver acceptance and duplicate active rides, scoped realtime queries, terminal lock release, and opt-in driver GPS sharing restricted to active assigned trips. The supplied rules are for a dedicated pilot project; never overwrite a shared project's rules. No anonymous read/write or arbitrary client-set driver approval. Location sharing stops on trip end. Cash collection remains unconfirmed.
 
-### `npm start`
+## Connect an isolated pilot (not yet enabled)
+1. Create or select a **dedicated test project** with Google auth and Firestore. Confirm pricing/usage limits before enabling anything billable.
+2. Test and deploy the reviewed Firestore rules only to the explicitly selected pilot project. No existing project or legacy records should be changed.
+3. Obtain restricted Google Maps browser credentials (Places/Directions/Maps as appropriate) and restrict them to the actual pilot origin and specific APIs.
+4. Copy .env.example to .env.local and fill the public Firebase web config and restricted browser Maps key. Never put a private service-account key or a Stripe secret in the browser bundle. Leave VITE_ENABLE_LIVE_RIDES=false until all pilot prerequisites are verified.
+5. Approve test driver accounts only by an authorized administrator using the Firebase Admin SDK. Setting logoDriver via the UI is intentionally not possible.
+6. Test two separate devices/accounts on the isolated project with fictional trip data; check disconnects, cancellation races, driver location permissions, access controls, routing accuracy and usage. Only then enable live pilot mode.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Before a public commercial launch
+This is not a production Lyft-scale service. The next launch milestones include verified driver/vehicle profiles, regulatory permits/insurance and counsel-reviewed operating policy, authoritative server-created route pricing (client estimates are **not** binding), actual payment provider and webhooks with verified payment IDs, financial reconciliation, explicit rider/driver safety and emergency workflows, support, refunds/disputes, driver matching and availability at scale, notifications, background GPS and native app store distribution, observability and privacy/data retention/security review. Keep the cash-only pilot private until these are ready. Old localhost Socket.IO broadcast and fake payment-success pages were retired in this branch and remain available in Git history. Do not deploy the legacy backend as a dispatch service.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
-
-### `npm test`
-
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
-
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
-"# logo" 
-"# lo" 
+The legacy built bundle references Firebase project logo-aa7c1. Current CLI access could not be confirmed; no remote data or settings were changed. Use a separate pilot until the existing project and its rules have been reviewed. No production Firebase, payment, mapping credentials, billable service or deployment have been changed by this branch.

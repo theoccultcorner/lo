@@ -13,3 +13,8 @@ src/config.js
 node_modules/
 
 .vercel
+
+# Generated outputs and local logs
+build/
+*-debug.log
+.firebase/
