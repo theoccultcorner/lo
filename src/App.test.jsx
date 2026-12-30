@@ -33,3 +33,9 @@ test('cancel releases pending ride and shows cancellation in history',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Cancel ride'}));await screen.findByText('Ride cancelled.');
  fireEvent.click(screen.getByRole('button',{name:/trip history/i}));expect(screen.getByText('Trip cancelled')).toBeInTheDocument();
 });
+
+test('light and dark modes persist and driver has a separate color context',()=>{
+ const {unmount}=render(<App/>);expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme','dark');
+ fireEvent.click(screen.getByRole('button',{name:'Switch to light mode'}));expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme','light');expect(localStorage.getItem('logo-theme')).toBe('light');
+ fireEvent.click(screen.getByRole('button',{name:'Driver'}));expect(document.querySelector('.app-shell')).toHaveAttribute('data-role','driver');unmount();render(<App/>);expect(document.querySelector('.app-shell')).toHaveAttribute('data-theme','light');
+});
