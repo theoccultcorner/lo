@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
-  function signed(){return request.auth != null;}
+  function signed(){return request.auth != null && request.auth.token.get('logoPilot', false) == true;}
   function uid(){return request.auth.uid;}
   function driver(){return signed() && request.auth.token.get('logoDriver', false) == true;}
   function trip(id){return /databases/$(database)/documents/logoTrips/$(id);}
@@ -21,7 +21,7 @@ service cloud.firestore {
       request.resource.data.riderId == uid() && request.resource.data.driverId == null &&
       request.resource.data.status == 'requested' && point(request.resource.data.pickup) &&
       point(request.resource.data.destination) && request.resource.data.pickup != request.resource.data.destination &&
-      quote(request.resource.data.quote) && request.resource.data.paymentMethod == 'cash' &&
+      quote(request.resource.data.quote) && request.resource.data.paymentMethod in ['cash','cashapp','venmo','zelle'] &&
       request.resource.data.paymentStatus == 'due' && request.resource.data.driverLocation == null &&
       request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time &&
       !exists(lock(uid())) && locked(uid(),id);
@@ -39,7 +39,7 @@ service cloud.firestore {
         locked(uid(),id) && locked(resource.data.riderId,id)) ||
        (driver() && resource.data.driverId == uid() && request.resource.data.driverId == uid() &&
         resource.data.status == 'in_progress' && request.resource.data.status == 'completed' &&
-        request.resource.data.paymentStatus == 'cash_unconfirmed' && request.resource.data.driverLocation == null &&
+        request.resource.data.paymentStatus == (resource.data.paymentMethod == 'cash' ? 'cash_unconfirmed' : 'external_unconfirmed') && request.resource.data.driverLocation == null &&
         released(uid()) && released(resource.data.riderId)) ||
        (participant(resource.data) && resource.data.status in ['requested','accepted','arrived'] &&
         request.resource.data.status == 'cancelled' && request.resource.data.driverId == resource.data.driverId &&

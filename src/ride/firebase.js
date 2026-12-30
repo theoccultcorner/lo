@@ -3,6 +3,7 @@ import {makeRide,transition,ACTIVE} from './model';
 const env=import.meta.env;
 const config={apiKey:env.VITE_FIREBASE_API_KEY,authDomain:env.VITE_FIREBASE_AUTH_DOMAIN,projectId:env.VITE_FIREBASE_PROJECT_ID,appId:env.VITE_FIREBASE_APP_ID};
 export const mapsKey=env.VITE_GOOGLE_MAPS_API_KEY||'';
+export const mapsPreviewEnabled=env.VITE_ENABLE_MAPS_PREVIEW==='true'&&!!mapsKey;
 export const liveEnabled=env.VITE_ENABLE_LIVE_RIDES==='true'&&Object.values(config).every(Boolean)&&!!mapsKey;
 let cached;
 async function services(){
@@ -17,7 +18,7 @@ export function useAccount(){
  useEffect(()=>{if(!liveEnabled)return;let current=true,stop;
  services().then(s=>{if(!current)return;stop=s.onAuthStateChanged(s.auth,async u=>{
  if(!u){if(current){setAccount(null);setLoading(false)}return;}
- try{const token=await u.getIdTokenResult();if(current)setAccount({uid:u.uid,name:u.displayName||'LoGo member',driverApproved:token.claims.logoDriver===true});}catch(e){if(current){setAccount(null);setError('Could not verify your account. Please sign in again.')}}finally{if(current)setLoading(false)}
+ try{const token=await u.getIdTokenResult();if(current){if(token.claims.logoPilot!==true){setAccount(null);setError('This private pilot requires an approved test account.');await s.signOut(s.auth);}else{setError('');setAccount({uid:u.uid,name:u.displayName||'LoGo member',driverApproved:token.claims.logoDriver===true});}}}catch(e){if(current){setAccount(null);setError('Could not verify your account. Please sign in again.')}}finally{if(current)setLoading(false)}
  },()=>{if(current){setLoading(false);setError('Account connection failed.')}});}).catch(()=>{if(current){setError('Account connection failed.');setLoading(false)}});
  return()=>{current=false;stop?.()}},[]);
  return {account,loading,error};
@@ -41,10 +42,10 @@ export function useLiveRides(actor,enabled){
  },[actor?.uid,actor?.role,enabled]);
  return {rides,error};
 }
-export async function requestLive(actor,pickup,destination,quote){
+export async function requestLive(actor,pickup,destination,quote,paymentMethod){
  const s=await services();
  if(s.auth?.currentUser?.uid!==actor.uid||actor.role!=='rider'||quote.source!=='route')throw new Error('Sign in and get a confirmed route estimate first.');
- const ref=s.doc(trips(s));const ride=makeRide({id:ref.id,riderId:actor.uid,pickup,destination,quote});
+ const ref=s.doc(trips(s));const ride=makeRide({id:ref.id,riderId:actor.uid,pickup,destination,quote,paymentMethod});
  await s.runTransaction(s.db,async tx=>{
    const lock=await tx.get(lockRef(s,actor.uid));if(lock.exists())throw new Error('You already have an active ride.');
    const {id,...fields}=ride;tx.set(ref,{...fields,createdAt:s.serverTimestamp(),updatedAt:s.serverTimestamp()});tx.set(lockRef(s,actor.uid),{rideId:id});

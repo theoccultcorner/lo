@@ -11,6 +11,7 @@ export const fixturePlaces = [
   {name:'Orcutt, CA',lat:34.8653,lng:-120.4360},
   {name:'Santa Maria Public Library',lat:34.9517,lng:-120.4319}
 ];
+export const paymentLabels={cashapp:'Cash App',venmo:'Venmo',zelle:'Zelle',cash:'Cash'};
 export const money = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
 export function validPoint(p) {return !!p && typeof p.name==='string' && p.name.trim().length>0 && p.name.length<=200 && typeof p.lat==='number' && typeof p.lng==='number' && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat)<=90 && Math.abs(p.lng)<=180;}
 export function airMiles(a,b){
@@ -25,10 +26,11 @@ export function estimate(a,b,distanceMiles,durationMinutes){
   if(!Number.isFinite(miles)||miles<=0||miles>200||!Number.isFinite(mins)||mins<=0||mins>600) throw new Error('This trip is outside the supported range.');
   return {distanceMiles:Math.round(miles*100)/100,durationMinutes:Math.ceil(mins),fareCents:Math.max(500,Math.round(350+miles*200+mins*25)),source:distanceMiles==null?'illustrative':'route'};
 }
-export function makeRide({id,riderId,pickup,destination,quote,now=Date.now()}){
+export function makeRide({id,riderId,pickup,destination,quote,paymentMethod='cash',now=Date.now()}){
   if(!id||!riderId||!validPoint(pickup)||!validPoint(destination)||airMiles(pickup,destination)<0.03) throw new Error('Choose a valid route.');
   if(!quote || !Number.isInteger(quote.fareCents) || quote.fareCents<500 || quote.fareCents>100000 || !Number.isFinite(quote.distanceMiles) || quote.distanceMiles<=0 || quote.distanceMiles>200 || !Number.isInteger(quote.durationMinutes)||quote.durationMinutes<1||quote.durationMinutes>600 || !['illustrative','route'].includes(quote.source)) throw new Error('Get a valid fare estimate first.');
-  return {id,riderId,driverId:null,pickup,destination,quote,status:'requested',paymentMethod:'cash',paymentStatus:'due',driverLocation:null,createdAt:now,updatedAt:now};
+  if(!Object.hasOwn(paymentLabels,paymentMethod))throw new Error('Choose a supported payment method.');
+  return {id,riderId,driverId:null,pickup,destination,quote,status:'requested',paymentMethod,paymentStatus:'due',driverLocation:null,createdAt:now,updatedAt:now};
 }
 export function transition(ride,action,actor,now=Date.now()){
   if(!ride||!actor?.uid) throw new Error('Sign in first.');
@@ -43,7 +45,7 @@ export function transition(ride,action,actor,now=Date.now()){
   if(actor.role!=='driver'||ride.driverId!==actor.uid) throw new Error('Only the assigned driver can update the trip.');
   const next={arrive:['accepted','arrived'],start:['arrived','in_progress'],complete:['in_progress','completed']}[action];
   if(!next||ride.status!==next[0]) throw new Error('This action is not valid for the current trip.');
-  return {...ride,status:next[1],updatedAt:now,...(action==='complete'?{driverLocation:null,paymentStatus:'cash_unconfirmed'}:{})};
+  return {...ride,status:next[1],updatedAt:now,...(action==='complete'?{driverLocation:null,paymentStatus:ride.paymentMethod==='cash'?'cash_unconfirmed':'external_unconfirmed'}:{})};
 }
 export function getActive(rides,uid){return rides.find(r=>ACTIVE.includes(r.status)&&(r.riderId===uid||r.driverId===uid))||null;}
 export const demoActors={rider:{uid:'demo-rider',name:'Demo rider',role:'rider'},driver:{uid:'demo-driver',name:'Demo driver',role:'driver'}};
@@ -55,9 +57,9 @@ export function useDemoRides(){
   useEffect(()=>{const update=()=>setRides(readDemo());window.addEventListener('storage',update);window.addEventListener('logo-demo-update',update);return()=>{window.removeEventListener('storage',update);window.removeEventListener('logo-demo-update',update)}},[]);
   return rides;
 }
-export async function demoRequest(actor,pickup,destination,quote){
+export async function demoRequest(actor,pickup,destination,quote,paymentMethod){
   const rides=readDemo(); if(getActive(rides,actor.uid)) throw new Error('You already have an active ride.');
-  const r=makeRide({id:window.crypto?.randomUUID?.()||String(Date.now()),riderId:actor.uid,pickup,destination,quote});saveDemo([r,...rides]);return r.id;
+  const r=makeRide({id:window.crypto?.randomUUID?.()||String(Date.now()),riderId:actor.uid,pickup,destination,quote,paymentMethod});saveDemo([r,...rides]);return r.id;
 }
 export async function demoAdvance(actor,id,action){
   const rides=readDemo(), ride=rides.find(r=>r.id===id);

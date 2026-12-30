@@ -6,6 +6,7 @@ test('full demo request, accept, pickup, completion and trip history', async()=>
  expect(screen.getByRole('button',{name:/request logo/i})).toBeDisabled();
  fireEvent.change(screen.getByLabelText('Pickup'),{target:{value:'Santa Maria Town Center'}});
  fireEvent.change(screen.getByLabelText('Destination'),{target:{value:'Allan Hancock College'}});
+ fireEvent.change(screen.getByLabelText('Payment method'),{target:{value:'zelle'}});
  fireEvent.click(screen.getByRole('button',{name:/request logo/i}));
  await screen.findByText('Ride requested. Waiting for a driver.');
  expect(screen.getByText('Looking for a driver')).toBeInTheDocument();
@@ -18,10 +19,10 @@ test('full demo request, accept, pickup, completion and trip history', async()=>
  fireEvent.click(screen.getByRole('button',{name:'Start trip'}));
  await screen.findByText('Trip started.');
  fireEvent.click(screen.getByRole('button',{name:'Complete trip'}));
- await screen.findByText(/cash collection is not verified/i);
+ await screen.findByText(/payment collection is not verified/i);
  fireEvent.click(screen.getByRole('button',{name:/trip history/i}));
  expect(screen.getByText('Trip completed')).toBeInTheDocument();
- expect(screen.getByText('Cash collection unconfirmed')).toBeInTheDocument();
+ expect(screen.getByText('Zelle payment unconfirmed')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Rider'}));
  fireEvent.click(screen.getByRole('button',{name:/trip history/i}));
  expect(screen.getByText('Trip completed')).toBeInTheDocument();
